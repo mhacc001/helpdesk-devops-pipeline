@@ -4,7 +4,7 @@ WORKDIR /build
 RUN python -m venv /venv
 ENV PATH="/venv/bin:$PATH"
 COPY requirements.txt .
-RUN pip install --no-cache-dir --upgrade pip && pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir --upgrade pip setuptools && pip install --no-cache-dir -r requirements.txt
 
 # ---- runtime stage: small image, no build tools, non-root user ----
 FROM python:3.12-slim
@@ -13,7 +13,10 @@ ENV PATH="/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     APP_VERSION=${APP_VERSION}
-RUN useradd --create-home --uid 10001 appuser
+# Patch OS packages and the base image's setuptools (Trivy flagged fixable HIGH CVEs in libzstd1 and setuptools 70.3.0)
+RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --upgrade setuptools \
+    && useradd --create-home --uid 10001 appuser
 WORKDIR /srv
 COPY --from=build /venv /venv
 COPY app ./app
