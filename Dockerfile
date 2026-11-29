@@ -15,10 +15,10 @@ ENV PATH="/venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
     APP_VERSION=${APP_VERSION}
 # Patch OS packages at build time (Trivy flagged a fixable HIGH CVE in libzstd1).
-# Remove pip from the runtime image: it bundles a copy of setuptools 70.3.0 (CVE-2025-47273)
-# and an installer has no business in a production container.
+# Remove pip (and ensurepip's bundled pip wheel) from the runtime image: pip vendors old
+# setuptools/urllib3/msgpack with HIGH CVEs, and an installer has no business in a production container.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/* \
-    && python -m pip uninstall -y pip \
+    && python -m pip uninstall -y pip && rm -rf /usr/local/lib/python3.13/ensurepip \
     && useradd --create-home --uid 10001 appuser
 WORKDIR /srv
 COPY --from=build /venv /venv
